@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherFund — Crowdfunding Shaped by Onchain Trust</title>
+
+  <!-- Condensed Block Display (Anton), Clean Editorial Sans (Plus Jakarta Sans), and Monospace (JetBrains Mono) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Anton', 'Impact', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- ethers.js v6 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: #FFFFFF;
+      color: #0F172A;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .editorial-display {
+      font-family: 'Anton', 'Impact', sans-serif;
+      letter-spacing: 0.015em;
+      line-height: 0.94;
+      text-transform: uppercase;
+    }
+
+    /* Warm amber/rust-to-deep-slate editorial studio band inspired by reference #2 */
+    .amber-studio-band {
+      background:
+        radial-gradient(circle at 82% 22%, rgba(217, 119, 6, 0.34), transparent 52%),
+        linear-gradient(125deg, #7C2D12 0%, #B45309 36%, #3F2314 74%, #111827 100%);
+    }
+
+    .studio-btn {
+      border: 1.5px solid #0F172A;
+      box-shadow: 0 3px 0 #0F172A;
+      transition: transform 120ms ease, box-shadow 120ms ease, background-color 140ms ease;
+    }
+
+    .studio-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 0 #0F172A;
+    }
+
+    .studio-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0F172A;
+    }
+
+    .studio-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+
+<body class="font-sans antialiased bg-white text-slate-950 selection:bg-amber-200 selection:text-slate-950">
+  <!-- Non-blocking Toast Notification Area -->
+  <div id="toastArea" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Editorial Top Navigation Bar -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Mark -->
+      <a href="#campaign" class="flex items-center gap-2.5 shrink-0 group">
+        <span class="w-2.5 h-2.5 bg-amber-600 inline-block"></span>
+        <span class="font-display text-xl tracking-wide uppercase text-slate-950">
+          AETHERFUND
+        </span>
+      </a>
+
+      <!-- Quick Section Links -->
+      <nav aria-label="Primary sections" class="hidden md:flex items-center gap-6 text-xs font-semibold uppercase tracking-widest text-slate-600">
+        <a href="#campaign" class="hover:text-slate-950 transition">Campaign</a>
+        <a href="#actions" class="hover:text-slate-950 transition">Actions</a>
+        <a href="#contract" class="hover:text-slate-950 transition">Contract</a>
+        <a href="#log" class="hover:text-slate-950 transition">Log</a>
+      </nav>
+
+      <!-- Live Clock/Network Status + Mode & Wallet Controls -->
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <span
+          id="statusClockPill"
+          class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono bg-stone-100 text-slate-700 border border-stone-200 tabular-nums"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+          <span id="networkStatusLabel">SEPOLIA</span>
+          <span class="text-slate-400">·</span>
+          <span id="liveClockText">--:--</span>
+        </span>
+
+        <button
+          id="modeToggleBtn"
+          type="button"
+          onclick="toggleMode()"
+          class="px-2.5 py-1.5 rounded text-xs font-semibold uppercase tracking-wider bg-stone-100 hover:bg-stone-200 text-slate-900 border border-stone-300 transition cursor-pointer"
+        >
+          <span id="modeLabel">Live Sepolia</span>
+        </button>
+
+        <button
+          id="walletBtn"
+          type="button"
+          onclick="connectWallet()"
+          class="studio-btn px-3.5 py-1.5 rounded text-xs font-semibold uppercase tracking-wider bg-slate-950 hover:bg-slate-800 text-white cursor-pointer"
+        >
+          <span id="walletBtnText">Connect Wallet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Editorial Hero Section (Crisp White Light Mode) -->
+  <section id="campaign" class="bg-white border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-12 sm:py-16">
+      <!-- Micro-label & Campaign Switcher Row -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-8 border-b border-slate-200">
+        <div class="flex items-center gap-3">
+          <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-700">
+            Onchain Crowdfunding Studio
+          </span>
+          <span id="campaignStatusBadge" class="px-2 py-0.5 text-[11px] font-mono uppercase bg-stone-100 text-slate-800 border border-stone-300">
+            Active
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <label for="campaignPicker" class="text-[11px] font-bold uppercase tracking-widest text-slate-500">
+            Active Pool
+          </label>
+          <select
+            id="campaignPicker"
+            onchange="selectCampaign(this.value)"
+            class="rounded bg-stone-50 border border-slate-300 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-950 focus:outline-none focus:border-slate-950 cursor-pointer"
+          ></select>
+        </div>
+      </div>
+
+      <!-- Main Editorial Headline + Live Progress Rail -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-10 items-end">
+        <div class="lg:col-span-7 space-y-6">
+          <h1 class="editorial-display text-5xl sm:text-7xl lg:text-[5.25rem] text-slate-950">
+            CROWDFUNDING SHAPED BY ONCHAIN TRUST
+          </h1>
+
+          <div class="space-y-2 max-w-xl">
+            <p id="activeCampaignTitle" class="text-base sm:text-lg font-bold text-slate-950">
+              Campaign data loads from Sepolia
+            </p>
+            <p id="activeCampaignDesc" class="text-sm sm:text-base text-slate-600 leading-relaxed">
+              Live campaign information is loaded directly from the Sepolia smart contract.
+            </p>
+          </div>
+
+          <!-- Primary Action Triggers -->
+          <div class="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href="#actions"
+              class="studio-btn px-5 py-3 rounded text-xs sm:text-sm font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 inline-block"
+            >
+              CONTRIBUTE ETH
+            </a>
+            <button
+              type="button"
+              onclick="toggleCreatePanel()"
+              class="studio-btn px-5 py-3 rounded text-xs sm:text-sm font-bold uppercase tracking-wider bg-white hover:bg-stone-50 text-slate-950 cursor-pointer"
+            >
+              CREATE CAMPAIGN
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Campaign Progress & Metrics Column -->
+        <div class="lg:col-span-5 bg-stone-50 border border-slate-200 rounded-xl p-6 sm:p-7 space-y-6">
+          <div class="flex items-baseline justify-between gap-4">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Total Raised</div>
+              <div id="heroRaisedEth" class="font-mono text-2xl sm:text-3xl font-bold text-slate-950 mt-1 tabular-nums">
+                0.000 ETH
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] font-bold uppercase tracking-widest text-slate-500">Target Goal</div>
+              <div id="heroGoalEth" class="font-mono text-lg sm:text-xl font-semibold text-slate-700 mt-1 tabular-nums">
+                0.000 ETH
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span id="heroProgressPct" class="font-bold text-amber-800 tabular-nums">0.0% FUNDED</span>
+              <span id="heroTimeLeft" class="text-slate-600 tabular-nums">NO CAMPAIGN</span>
+            </div>
+            <div class="w-full h-3 bg-stone-200 rounded-sm overflow-hidden border border-slate-300">
+              <div
+                id="heroProgressBar"
+                class="h-full bg-amber-600 transition-all duration-500 ease-out"
+                style="width: 72.5%;"
+              ></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 pt-4 border-t border-slate-200 text-xs">
+            <div>
+              <span class="text-slate-500 block">Backers</span>
+              <span id="heroBackers" class="font-mono font-bold text-slate-950 text-sm tabular-nums">0</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Your Stake</span>
+              <span id="heroUserStake" class="font-mono font-bold text-slate-950 text-sm tabular-nums">0.000 ETH</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Creator</span>
+              <span id="heroCreatorShort" class="font-mono font-semibold text-slate-800 text-xs">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible createCampaign() Drawer -->
+      <div id="createCampaignPanel" class="mt-10 bg-stone-50 border-2 border-slate-950 rounded-xl p-6 sm:p-8 hidden">
+        <div class="flex items-center justify-between gap-4 pb-4 mb-6 border-b border-slate-200">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-widest text-amber-700">New Campaign</span>
+            <h2 class="editorial-display text-2xl sm:text-3xl text-slate-950 mt-0.5">
+              CREATECAMPAIGN()
+            </h2>
+          </div>
+          <button
+            type="button"
+            onclick="toggleCreatePanel(false)"
+            class="text-xs font-bold uppercase tracking-wider text-slate-600 hover:text-slate-950 cursor-pointer"
+          >
+            Close ✕
+          </button>
+        </div>
+
+        <form onsubmit="handleCreateCampaign(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label for="createTitleInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Campaign Title
+            </label>
+            <input
+              id="createTitleInput"
+              type="text"
+              required
+              placeholder="Solar Workshop Relay Kit"
+              class="w-full rounded bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-950 focus:outline-none focus:border-slate-950"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="createDescInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Summary & Deliverables
+            </label>
+            <input
+              id="createDescInput"
+              type="text"
+              placeholder="Concise project overview, funding target, and milestone plan"
+              class="w-full rounded bg-white border border-slate-300 px-3.5 py-2.5 text-sm text-slate-950 focus:outline-none focus:border-slate-950"
+            />
+          </div>
+
+          <div>
+            <label for="createGoalInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Target Goal (ETH)
+            </label>
+            <input
+              id="createGoalInput"
+              type="number"
+              step="0.01"
+              min="0.01"
+              value="2.0"
+              required
+              class="w-full rounded bg-white border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-950 tabular-nums focus:outline-none focus:border-slate-950"
+            />
+          </div>
+
+          <div>
+            <label for="createDaysInput" class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+              Campaign Duration (Days)
+            </label>
+            <input
+              id="createDaysInput"
+              type="number"
+              min="1"
+              max="90"
+              value="7"
+              required
+              class="w-full rounded bg-white border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-950 tabular-nums focus:outline-none focus:border-slate-950"
+            />
+          </div>
+
+          <div class="sm:col-span-2 flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onclick="toggleCreatePanel(false)"
+              class="px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider text-slate-600 hover:bg-stone-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="studio-btn px-5 py-2.5 rounded text-xs font-bold uppercase tracking-wider bg-slate-950 hover:bg-slate-800 text-white cursor-pointer"
+            >
+              Deploy Campaign
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Contribution & Refund Actions Band (Warm Stone Light Surface) -->
+  <section id="actions" class="bg-stone-50 border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-12 sm:py-14">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-800">
+            Supporter Execution
+          </span>
+          <h2 class="editorial-display text-3xl sm:text-5xl text-slate-950 mt-1">
+            CONTRIBUTE & REFUND CONTROLS
+          </h2>
+        </div>
+        <div class="text-xs font-mono text-slate-600 tabular-nums">
+          Wallet: <span id="actionWalletBalance" class="font-bold text-slate-950">0.000 ETH</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <!-- contribute() Card -->
+        <div class="md:col-span-7 bg-white border border-slate-200 rounded-xl p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div class="space-y-1.5">
+            <div class="font-mono text-xs font-bold uppercase tracking-wider text-amber-700">
+              contribute(uint256 campaignId) payable
+            </div>
+            <h3 class="text-lg font-bold text-slate-950">Fund This Campaign</h3>
+            <p class="text-sm text-slate-600">
+              Send Sepolia test ETH directly to the campaign pool and update your recorded contribution onchain.
+            </p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <input
+                id="contributeAmountInput"
+                type="number"
+                step="0.01"
+                min="0.001"
+                value="0.20"
+                class="w-full rounded bg-stone-50 border border-slate-300 px-3.5 py-2.5 pr-14 font-mono text-sm font-bold text-slate-950 tabular-nums focus:bg-white focus:outline-none focus:border-slate-950"
+              />
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-slate-500">
+                ETH
+              </span>
+            </div>
+            <button
+              id="contributeBtn"
+              type="button"
+              onclick="handleContribute()"
+              class="studio-btn px-6 py-2.5 rounded text-xs sm:text-sm font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shrink-0 cursor-pointer"
+            >
+              Contribute ETH
+            </button>
+          </div>
+        </div>
+
+        <!-- claimRefund() Card -->
+        <div class="md:col-span-5 bg-white border border-slate-200 rounded-xl p-6 sm:p-7 flex flex-col justify-between gap-5">
+          <div class="space-y-1.5">
+            <div class="font-mono text-xs font-bold uppercase tracking-wider text-slate-600">
+              claimRefund(uint256 campaignId)
+            </div>
+            <h3 class="text-lg font-bold text-slate-950">Claim Backer Refund</h3>
+            <p class="text-sm text-slate-600">
+              Available only after the campaign deadline passes without reaching its funding goal.
+            </p>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <div class="text-xs font-mono text-slate-600">
+              Refundable: <span id="refundableAmountText" class="font-bold text-slate-950 tabular-nums">0.000 ETH</span>
+            </div>
+            <button
+              id="claimRefundBtn"
+              type="button"
+              onclick="handleClaimRefund()"
+              class="studio-btn px-4 py-2.5 rounded text-xs font-bold uppercase tracking-wider bg-white hover:bg-stone-100 text-slate-950 cursor-pointer"
+            >
+              claimRefund()
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Signature Warm Amber/Bronze-to-Charcoal Editorial Showcase Band (Inspired by Reference #2) -->
+  <section id="contract" class="amber-studio-band text-white border-b border-slate-900">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-14 sm:py-20 space-y-10">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end border-b border-white/20 pb-8">
+        <div class="lg:col-span-7 space-y-3">
+          <span class="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-200">
+            Smart Contract Architecture & Settlement
+          </span>
+          <h2 class="editorial-display text-4xl sm:text-6xl text-white">
+            TRANSPARENT VAULT & CREATOR PAYOUTS
+          </h2>
+        </div>
+        <div class="lg:col-span-5">
+          <p class="text-sm sm:text-base text-amber-50/90 leading-relaxed">
+            Inspect live escrow balances via <code class="font-mono text-amber-200">getBalance()</code>, verify milestone & refund rules, and execute <code class="font-mono text-amber-200">withdrawFunds()</code> once funding conditions are satisfied.
+          </p>
+        </div>
+      </div>
+
+      <!-- 3-Column Contract Controls: getBalance(), Milestone/Refund Policy, withdrawFunds() -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Live Balance Inspection -->
+        <div class="bg-slate-950/75 backdrop-blur border border-white/15 rounded-xl p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs font-mono text-amber-300">
+              <span>getBalance()</span>
+              <span>ESCROW VAULT</span>
+            </div>
+            <div id="vaultBalanceDisplay" class="font-mono text-3xl sm:text-4xl font-bold text-white tabular-nums">
+              0.0000 ETH
+            </div>
+            <p class="text-xs sm:text-sm text-stone-300 leading-relaxed">
+              Reads current unwithdrawn ETH held in the contract onchain.
+            </p>
+          </div>
+          <button
+            id="getBalanceBtn"
+            type="button"
+            onclick="handleGetBalance()"
+            class="w-full py-2.5 px-4 rounded text-xs font-bold uppercase tracking-wider bg-white/10 hover:bg-white/20 text-white border border-white/25 transition cursor-pointer"
+          >
+            Inspect getBalance()
+          </button>
+        </div>
+
+        <!-- Milestone & Refund Transparency -->
+        <div class="bg-slate-950/75 backdrop-blur border border-white/15 rounded-xl p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs font-mono text-amber-300">
+              <span>RULES & MILESTONES</span>
+              <span id="campaignRuleState">GOAL PENDING</span>
+            </div>
+            <ul class="space-y-2 text-xs sm:text-sm text-stone-200">
+              <li class="flex items-start gap-2">
+                <span class="text-amber-400 font-mono">01</span>
+                <span>Target goal must be reached before creator withdrawal unlocks.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-amber-400 font-mono">02</span>
+                <span>Unmet campaigns after deadline enable <code class="font-mono text-amber-200">claimRefund()</code>.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-amber-400 font-mono">03</span>
+                <span>Every state change emits indexed events to the activity log.</span>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Live Sepolia Contract Address Input -->
+          <div class="pt-2 border-t border-white/10">
+            <label for="sepoliaContractInput" class="block text-[11px] font-mono uppercase tracking-wider text-amber-200 mb-1.5">
+              Sepolia Contract Address
+            </label>
+            <input
+              id="sepoliaContractInput"
+              type="text"
+              placeholder="Sepolia contract address"
+              onchange="updateContractAddress(this.value)"
+              class="w-full rounded bg-slate-900/90 border border-white/20 px-3 py-2 font-mono text-xs text-white placeholder:text-stone-500 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
+
+        <!-- Direct Creator Withdrawal -->
+        <div class="bg-slate-950/75 backdrop-blur border border-white/15 rounded-xl p-6 flex flex-col justify-between gap-6">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs font-mono text-amber-300">
+              <span>withdrawFunds()</span>
+              <span>CREATOR SETTLEMENT</span>
+            </div>
+            <div id="withdrawableDisplay" class="font-mono text-3xl sm:text-4xl font-bold text-amber-300 tabular-nums">
+              0.0000 ETH
+            </div>
+            <p class="text-xs sm:text-sm text-stone-300 leading-relaxed">
+              Transfers raised ETH to the campaign creator once target funding is achieved.
+            </p>
+          </div>
+          <button
+            id="withdrawBtn"
+            type="button"
+            onclick="handleWithdrawFunds()"
+            class="studio-btn w-full py-2.5 px-4 rounded text-xs sm:text-sm font-bold uppercase tracking-wider bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer"
+          >
+            withdrawFunds()
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Activity Log Section (Clean Light Mode) -->
+  <section id="log" class="bg-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-12 sm:py-14">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div class="flex items-center gap-3">
+          <h2 class="editorial-display text-2xl sm:text-3xl text-slate-950">
+            ONCHAIN ACTIVITY LOG
+          </h2>
+          <span id="logCountBadge" class="px-2.5 py-0.5 rounded bg-stone-100 border border-slate-300 font-mono text-xs font-bold text-slate-800 tabular-nums">
+            0
+          </span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <button
+            type="button"
+            onclick="toggleLogVisibility()"
+            class="text-xs font-bold uppercase tracking-wider text-slate-600 hover:text-slate-950 cursor-pointer"
+          >
+            <span id="logToggleText">Hide Log</span>
+          </button>
+          <button
+            type="button"
+            onclick="resetDemoState()"
+            class="text-xs font-bold uppercase tracking-wider text-amber-800 hover:text-amber-950 cursor-pointer"
+          >
+            Refresh On-chain Data
+          </button>
+        </div>
+      </div>
+
+      <div id="activityLogContainer" class="divide-y divide-slate-200 border border-slate-200 rounded-xl bg-stone-50/60 overflow-hidden"></div>
+    </div>
+  </section>
+
+  <script>
+  // AetherFund — live Sepolia-only frontend. No demo or simulated data.
+  const SEPOLIA_CHAIN_ID = 11155111;
+  const SEPOLIA_HEX = "0xaa36a7";
+  const SEPOLIA_RPC_FALLBACK = "https://ethereum-sepolia-rpc.publicnode.com";
+  const DEFAULT_SEPOLIA_CONTRACT = "0x30e81bee1bfc691ec12d80eac1f53cc240f557d9";
+
+  const CROWDFUNDING_ABI = [
+    "function campaignCount() view returns (uint256)",
+    "function campaigns(uint256) view returns (uint256 id,address creator,string title,uint256 goalAmount,uint256 deadline,uint256 totalRaised,bool withdrawn,bool exists)",
+    "function contributions(uint256,address) view returns (uint256)",
+    "function getBalance() view returns (uint256)",
+    "function createCampaign(string,uint256,uint256) returns (uint256)",
+    "function contribute(uint256) payable",
+    "function withdrawFunds(uint256)",
+    "function claimRefund(uint256)",
+    "event CampaignCreated(uint256 indexed campaignId,address indexed creator,string title,uint256 goalAmount,uint256 deadline)",
+    "event ContributionMade(uint256 indexed campaignId,address indexed contributor,uint256 amount,uint256 newTotalRaised,uint8 tier)",
+    "event FundsWithdrawn(uint256 indexed campaignId,address indexed creator,uint256 amount)",
+    "event RefundClaimed(uint256 indexed campaignId,address indexed contributor,uint256 amount)"
+  ];
+
+  const state = {
+    walletAddress: null,
+    walletBalanceEth: 0,
+    chainId: null,
+    contractAddress: DEFAULT_SEPOLIA_CONTRACT,
+    contractBalanceEth: 0,
+    selectedId: null,
+    logVisible: true,
+    campaigns: [],
+    logs: [],
+    syncing: false
+  };
+
+  let readProvider = null;
+  let walletProvider = null;
+  let signer = null;
+  let contract = null;
+
+  function el(id) { return document.getElementById(id); }
+  function shortAddress(address) {
+    if (!address || !ethers.isAddress(address)) return "—";
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  }
+  function formatEth(wei, digits = 3) {
+    return Number(ethers.formatEther(wei)).toFixed(digits);
+  }
+  function getCurrentCampaign() {
+    return state.campaigns.find(c => c.id === Number(state.selectedId)) || state.campaigns[0] || null;
+  }
+  function showToast(message, type = "info") {
+    const area = el("toastArea");
+    if (!area) return;
+    const styles = {
+      success: "bg-emerald-50 text-emerald-950 border-emerald-400",
+      error: "bg-rose-50 text-rose-950 border-rose-400",
+      info: "bg-white text-slate-950 border-slate-950"
+    };
+    const toast = document.createElement("div");
+    toast.className = `pointer-events-auto rounded-lg border-2 px-4 py-3 text-xs sm:text-sm font-medium shadow-lg ${styles[type] || styles.info}`;
+    toast.textContent = message;
+    area.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+  }
+  function updateClock() {
+    if (el("liveClockText")) {
+      el("liveClockText").textContent = new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    }
+  }
+  function getReadProvider() {
+    if (!readProvider) readProvider = new ethers.JsonRpcProvider(SEPOLIA_RPC_FALLBACK, SEPOLIA_CHAIN_ID);
+    return readProvider;
+  }
+  function getReadContract() {
+    if (!ethers.isAddress(state.contractAddress)) throw new Error("Enter a valid contract address.");
+    return new ethers.Contract(state.contractAddress, CROWDFUNDING_ABI, getReadProvider());
+  }
+  function rebuildContractInstance() {
+    contract = signer && ethers.isAddress(state.contractAddress)
+      ? new ethers.Contract(state.contractAddress, CROWDFUNDING_ABI, signer)
+      : null;
+  }
+  async function ensureSepolia() {
+    if (!window.ethereum) throw new Error("MetaMask is not installed.");
+    let chainId = await window.ethereum.request({method:"eth_chainId"});
+    if (chainId.toLowerCase() !== SEPOLIA_HEX) {
+      try {
+        await window.ethereum.request({
+          method:"wallet_switchEthereumChain",
+          params:[{chainId:SEPOLIA_HEX}]
+        });
+      } catch (error) {
+        if (error.code === 4902) {
+          await window.ethereum.request({
+            method:"wallet_addEthereumChain",
+            params:[{
+              chainId:SEPOLIA_HEX,
+              chainName:"Sepolia",
+              nativeCurrency:{name:"Sepolia Ether",symbol:"ETH",decimals:18},
+              rpcUrls:[SEPOLIA_RPC_FALLBACK],
+              blockExplorerUrls:["https://sepolia.etherscan.io"]
+            }]
+          });
+        } else {
+          throw error;
+        }
+      }
+    }
+    walletProvider = new ethers.BrowserProvider(window.ethereum);
+    const network = await walletProvider.getNetwork();
+    state.chainId = Number(network.chainId);
+    if (state.chainId !== SEPOLIA_CHAIN_ID) throw new Error("Please select the Sepolia network in MetaMask.");
+  }
+  async function connectWallet() {
+    try {
+      await ensureSepolia();
+      const accounts = await walletProvider.send("eth_requestAccounts", []);
+      if (!accounts.length) throw new Error("No MetaMask account was selected.");
+      signer = await walletProvider.getSigner();
+      state.walletAddress = await signer.getAddress();
+      rebuildContractInstance();
+      await refreshWalletBalance();
+      await syncCampaignsFromChain();
+      showToast(`Connected to Sepolia: ${shortAddress(state.walletAddress)}`, "success");
+    } catch (error) {
+      console.error("Wallet connection error:", error);
+      showToast(error.shortMessage || error.message || "Wallet connection failed.", "error");
+    }
+  }
+  async function refreshWalletBalance() {
+    if (!state.walletAddress) {
+      state.walletBalanceEth = 0;
+    } else {
+      const balance = await getReadProvider().getBalance(state.walletAddress);
+      state.walletBalanceEth = Number(ethers.formatEther(balance));
+    }
+  }
+  async function queryEventsInChunks(contractRead, filter, fromBlock, toBlock, chunkSize = 10000) {
+    const events = [];
+    for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+      const end = Math.min(start + chunkSize - 1, toBlock);
+      const batch = await contractRead.queryFilter(filter, start, end);
+      events.push(...batch);
+    }
+    return events;
+  }
+  
+  async function syncCampaignsFromChain() {
+  if (state.syncing) return;
+
+  state.syncing = true;
+
+  try {
+    const c = getReadContract();
+
+    const network = await getReadProvider().getNetwork();
+
+    if (Number(network.chainId) !== SEPOLIA_CHAIN_ID) {
+      throw new Error("RPC is not connected to Sepolia.");
+    }
+
+    // Read the actual campaign count from the blockchain
+    const countBig = await c.campaignCount();
+    const count = Number(countBig);
+
+    const campaigns = [];
+
+    // Read each campaign directly from the contract
+    for (let id = 1; id <= count; id++) {
+      const raw = await c.campaigns(id);
+
+      if (!raw.exists) continue;
+
+      let userStakeWei = 0n;
+
+      if (state.walletAddress) {
+        try {
+          userStakeWei = await c.contributions(
+            id,
+            state.walletAddress
+          );
+        } catch (error) {
+          console.warn("Could not read contribution:", error);
+        }
+      }
+
+      campaigns.push({
+        id: Number(raw.id),
+        title: raw.title,
+        creator: raw.creator,
+
+        goalWei: raw.goalAmount,
+        goalEth: Number(
+          ethers.formatEther(raw.goalAmount)
+        ),
+
+        raisedWei: raw.totalRaised,
+        raisedEth: Number(
+          ethers.formatEther(raw.totalRaised)
+        ),
+
+        deadline: Number(raw.deadline),
+        withdrawn: Boolean(raw.withdrawn),
+        exists: Boolean(raw.exists),
+
+        backers: 0,
+        userStakeWei: userStakeWei,
+        userStakeEth: Number(
+          ethers.formatEther(userStakeWei)
+        )
+      });
+    }
+
+    // Update the website even if event history is unavailable
+    state.campaigns = campaigns;
+
+    // Select the newest campaign by default
+    if (
+      !campaigns.some(
+        item => item.id === Number(state.selectedId)
+      )
+    ) {
+      state.selectedId = campaigns.length
+        ? campaigns[campaigns.length - 1].id
+        : null;
+    }
+
+    // Read total contract balance separately
+    try {
+      const balance = await c.getBalance();
+
+      state.contractBalanceEth = Number(
+        ethers.formatEther(balance)
+      );
+    } catch (error) {
+      console.warn("Balance read failed:", error);
+    }
+
+    // Refresh connected wallet balance separately
+    try {
+      await refreshWalletBalance();
+    } catch (error) {
+      console.warn("Wallet balance refresh failed:", error);
+    }
+
+    render();
+
+    showToast(
+      `Successfully loaded ${campaigns.length} campaign(s) from Sepolia.`,
+      "success"
+    );
+
+  } catch (error) {
+    console.error("Campaign synchronization failed:", error);
+
+    showToast(
+      error.shortMessage ||
+      error.message ||
+      "Unable to load campaigns from Sepolia.",
+      "error"
+    );
+
+  } finally {
+    state.syncing = false;
+  }
+}
+  async function updateContractAddress(value) {
+    const address = (value || "").trim();
+    if (!ethers.isAddress(address)) {
+      showToast("That contract address is not valid.", "error");
+      return;
+    }
+    state.contractAddress = ethers.getAddress(address);
+    rebuildContractInstance();
+    await syncCampaignsFromChain();
+  }
+  function toggleMode() {
+    syncCampaignsFromChain();
+  }
+  function selectCampaign(id) {
+    state.selectedId = Number(id);
+    render();
+  }
+  function toggleCreatePanel(forceState) {
+    const panel = el("createCampaignPanel");
+    const open = typeof forceState === "boolean" ? forceState : panel.classList.contains("hidden");
+    panel.classList.toggle("hidden", !open);
+    if (open) panel.scrollIntoView({behavior:"smooth", block:"nearest"});
+  }
+  async function waitForTransaction(tx, label) {
+    showToast(`${label} submitted. Waiting for confirmation...`, "info");
+    const receipt = await tx.wait();
+    if (!receipt || receipt.status !== 1) throw new Error(`${label} transaction failed.`);
+    await syncCampaignsFromChain();
+    return receipt;
+  }
+  async function handleCreateCampaign(event) {
+    event.preventDefault();
+    if (!contract) return showToast("Connect MetaMask on Sepolia first.", "error");
+    const title = el("createTitleInput").value.trim();
+    const goal = el("createGoalInput").value;
+    const days = Number(el("createDaysInput").value);
+    if (!title || !Number.isFinite(Number(goal)) || Number(goal) <= 0 || !Number.isInteger(days) || days <= 0) {
+      return showToast("Enter a title, valid goal, and duration.", "error");
+    }
+    try {
+      const tx = await contract.createCampaign(title, ethers.parseEther(String(goal)), BigInt(days) * 86400n);
+      await waitForTransaction(tx, "createCampaign()");
+      toggleCreatePanel(false);
+      event.target.reset();
+      showToast("Campaign successfully created on Sepolia.", "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.shortMessage || error.reason || error.message || "Campaign creation failed.", "error");
+    }
+  }
+  async function handleContribute() {
+    const campaign = getCurrentCampaign();
+    if (!campaign) return showToast("There is no campaign to contribute to.", "error");
+    if (!contract) return showToast("Connect MetaMask on Sepolia first.", "error");
+    const amount = el("contributeAmountInput").value;
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) return showToast("Enter a valid ETH amount.", "error");
+    try {
+      const tx = await contract.contribute(campaign.id, {value:ethers.parseEther(String(amount))});
+      await waitForTransaction(tx, "contribute()");
+      showToast("Contribution confirmed on Sepolia.", "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.shortMessage || error.reason || error.message || "Contribution failed.", "error");
+    }
+  }
+  async function handleGetBalance() {
+    try {
+      const balance = await getReadContract().getBalance();
+      state.contractBalanceEth = Number(ethers.formatEther(balance));
+      render();
+      showToast(`Contract total balance: ${state.contractBalanceEth.toFixed(4)} ETH`, "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.shortMessage || error.message || "Could not read contract balance.", "error");
+    }
+  }
+  async function handleWithdrawFunds() {
+    const campaign = getCurrentCampaign();
+    if (!campaign) return;
+    if (!contract) return showToast("Connect MetaMask on Sepolia first.", "error");
+    try {
+      const tx = await contract.withdrawFunds(campaign.id);
+      await waitForTransaction(tx, "withdrawFunds()");
+      showToast("Withdrawal confirmed on Sepolia.", "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.shortMessage || error.reason || error.message || "Withdrawal failed.", "error");
+    }
+  }
+  async function handleClaimRefund() {
+    const campaign = getCurrentCampaign();
+    if (!campaign) return;
+    if (!contract) return showToast("Connect MetaMask on Sepolia first.", "error");
+    try {
+      const tx = await contract.claimRefund(campaign.id);
+      await waitForTransaction(tx, "claimRefund()");
+      showToast("Refund confirmed on Sepolia.", "success");
+    } catch (error) {
+      console.error(error);
+      showToast(error.shortMessage || error.reason || error.message || "Refund failed.", "error");
+    }
+  }
+  async function toggleLogVisibility() {
+    state.logVisible = !state.logVisible;
+    render();
+  }
+  async function resetDemoState() {
+    // Kept for compatibility with the existing button; it never creates demo data.
+    await syncCampaignsFromChain();
+  }
+  function setText(id, value) {
+    const node = el(id);
+    if (node) node.textContent = value;
+  }
+  function render() {
+    const c = getCurrentCampaign();
+    const addressInput = el("sepoliaContractInput");
+    if (addressInput && document.activeElement !== addressInput) addressInput.value = state.contractAddress;
+
+    setText("modeLabel", "Live Sepolia");
+    setText("networkStatusLabel", state.chainId && state.chainId !== SEPOLIA_CHAIN_ID ? `CHAIN ${state.chainId}` : "SEPOLIA");
+    setText("walletBtnText", state.walletAddress ? shortAddress(state.walletAddress) : "Connect Wallet");
+    setText("actionWalletBalance", `${state.walletBalanceEth.toFixed(4)} ETH`);
+    setText("vaultBalanceDisplay", `${state.contractBalanceEth.toFixed(4)} ETH`);
+    setText("logCountBadge", String(state.logs.length));
+    setText("logToggleText", state.logVisible ? "Hide Log" : "Show Log");
+
+    const picker = el("campaignPicker");
+    if (picker) {
+      picker.innerHTML = state.campaigns.map(item =>
+        `<option value="${item.id}" ${c && item.id === c.id ? "selected" : ""}>#${item.id} — ${escapeHtml(item.title)}</option>`
+      ).join("");
+      picker.disabled = state.campaigns.length === 0;
+    }
+
+    const logContainer = el("activityLogContainer");
+    if (logContainer) {
+      logContainer.classList.toggle("hidden", !state.logVisible);
+      logContainer.innerHTML = state.logs.length ? state.logs.map(entry => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-4 py-3 text-xs sm:text-sm bg-white hover:bg-stone-50 transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 shrink-0">${entry.fn}</span>
+            <span class="text-slate-800 break-words">${escapeHtml(entry.message)}</span>
+          </div>
+          <span class="font-mono text-xs text-slate-400 shrink-0">${escapeHtml(entry.timestamp)}</span>
+          ${entry.txHash ? `<a class="text-xs text-amber-800 underline" target="_blank" rel="noopener" href="https://sepolia.etherscan.io/tx/${entry.txHash}">View transaction</a>` : ""}
+        </div>`).join("") : `<div class="px-4 py-6 text-sm text-slate-500">No on-chain events found for this contract.</div>`;
+    }
+
+    if (!c) {
+      setText("campaignStatusBadge", "No campaigns");
+      setText("activeCampaignTitle", "No campaigns found on Sepolia");
+      setText("activeCampaignDesc", "Create a campaign using the deployed contract. Campaign descriptions are not stored by this Solidity contract.");
+      setText("heroRaisedEth", "0.000 ETH");
+      setText("heroGoalEth", "0.000 ETH");
+      setText("heroProgressPct", "0.0% FUNDED");
+      setText("heroTimeLeft", "NO CAMPAIGN");
+      if (el("heroProgressBar")) el("heroProgressBar").style.width = "0%";
+      setText("heroBackers", "0");
+      setText("heroUserStake", "0.000 ETH");
+      setText("heroCreatorShort", "—");
+      setText("refundableAmountText", "0.000 ETH");
+      setText("withdrawableDisplay", "0.0000 ETH");
+      setText("campaignRuleState", "NO CAMPAIGN");
+      if (el("withdrawBtn")) el("withdrawBtn").disabled = true;
+      if (el("claimRefundBtn")) el("claimRefundBtn").disabled = true;
+      return;
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const goalMet = c.raisedWei >= c.goalWei;
+    const vaultAvailable = c.withdrawn ? 0 : c.raisedEth;
+    const pct = c.goalEth > 0 ? Math.min(100, c.raisedEth / c.goalEth * 100) : 0;
+    const daysLeft = Math.max(0, Math.ceil((c.deadline - now) / 86400));
+    const expired = now > c.deadline;
+    const refundable = expired && !goalMet ? c.userStakeEth : 0;
+
+    setText("campaignStatusBadge", goalMet ? "Target Reached" : expired ? "Campaign Ended" : "Funding Active");
+    setText("activeCampaignTitle", c.title);
+    setText("activeCampaignDesc", "Campaign information read from the Sepolia smart contract. Description is not stored on-chain.");
+    setText("heroRaisedEth", `${c.raisedEth.toFixed(4)} ETH`);
+    setText("heroGoalEth", `${c.goalEth.toFixed(4)} ETH`);
+    setText("heroProgressPct", `${pct.toFixed(1)}% FUNDED`);
+    setText("heroTimeLeft", expired ? "ENDED" : `${daysLeft} ${daysLeft === 1 ? "DAY" : "DAYS"} LEFT`);
+    if (el("heroProgressBar")) el("heroProgressBar").style.width = `${pct}%`;
+    setText("heroBackers", String(c.backers));
+    setText("heroUserStake", `${c.userStakeEth.toFixed(4)} ETH`);
+    setText("heroCreatorShort", shortAddress(c.creator));
+    setText("refundableAmountText", `${refundable.toFixed(4)} ETH`);
+    setText("withdrawableDisplay", `${(goalMet && !c.withdrawn ? vaultAvailable : 0).toFixed(4)} ETH`);
+    setText("campaignRuleState", c.withdrawn ? "WITHDRAWN" : goalMet ? "GOAL MET" : expired ? "REFUND WINDOW" : "GOAL PENDING");
+
+    if (el("withdrawBtn")) el("withdrawBtn").disabled = !state.walletAddress || !goalMet || c.withdrawn || state.walletAddress.toLowerCase() !== c.creator.toLowerCase();
+    if (el("claimRefundBtn")) el("claimRefundBtn").disabled = !state.walletAddress || !expired || goalMet || c.userStakeWei === 0n;
+  }
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+      "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+    }[char]));
+  }
+  async function handleWalletEvents() {
+    if (!window.ethereum) return;
+    window.ethereum.on("accountsChanged", async accounts => {
+      state.walletAddress = accounts && accounts.length ? accounts[0] : null;
+      signer = null;
+      if (state.walletAddress && walletProvider) {
+        try { signer = await walletProvider.getSigner(); } catch (_) {}
+      }
+      rebuildContractInstance();
+      await syncCampaignsFromChain();
+    });
+    window.ethereum.on("chainChanged", async () => {
+      try {
+        walletProvider = new ethers.BrowserProvider(window.ethereum);
+        const net = await walletProvider.getNetwork();
+        state.chainId = Number(net.chainId);
+        signer = state.chainId === SEPOLIA_CHAIN_ID && state.walletAddress ? await walletProvider.getSigner() : null;
+        rebuildContractInstance();
+        await syncCampaignsFromChain();
+      } catch (error) {
+        console.error(error);
+        showToast("Switch MetaMask back to Sepolia.", "error");
+      }
+    });
+  }
+  async function initApp() {
+    // Clear all static placeholder values immediately; only chain reads populate the UI.
+    state.campaigns = [];
+    state.logs = [];
+    state.selectedId = null;
+    state.walletBalanceEth = 0;
+    state.contractBalanceEth = 0;
+    updateClock();
+    setInterval(updateClock, 30000);
+    if (el("modeLabel")) el("modeLabel").textContent = "Live Sepolia";
+    if (el("sepoliaContractInput")) el("sepoliaContractInput").value = state.contractAddress;
+    render();
+    await handleWalletEvents();
+    await syncCampaignsFromChain();
+    if (window.ethereum) {
+      try {
+        walletProvider = new ethers.BrowserProvider(window.ethereum);
+        const accounts = await walletProvider.send("eth_accounts", []);
+        const network = await walletProvider.getNetwork();
+        state.chainId = Number(network.chainId);
+        if (accounts.length && state.chainId === SEPOLIA_CHAIN_ID) {
+          state.walletAddress = accounts[0];
+          signer = await walletProvider.getSigner();
+          rebuildContractInstance();
+          await refreshWalletBalance();
+          await syncCampaignsFromChain();
+        }
+      } catch (error) {
+        console.warn("Wallet auto-detection:", error);
+      }
+    }
+    render();
+  }
+  window.addEventListener("DOMContentLoaded", initApp);
+</script>
+</body>
+</html>
