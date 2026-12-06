@@ -88,7 +88,7 @@ https://sepolia.etherscan.io/address/0x30e81bee1bfc691ec12d80eac1f53cc240f557d9
 **1. Clone the repository**
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/kusum082006/AtherFund
 ```
 
 **2. Open the project folder**
